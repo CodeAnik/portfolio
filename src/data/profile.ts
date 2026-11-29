@@ -27,8 +27,8 @@ export const profile = {
     message: 'Hi Anik, I found your portfolio and would like to talk about a project.',
   },
   resume: {
-    /** Resume links are disabled site-wide; every resume button and link points to '#'. */
-    pagePath: '#',
+    /** "View / Open resume" links open the resume on Google Drive in a new tab. Download buttons stay disabled ('#'). */
+    pagePath: 'https://drive.google.com/file/d/1L7v38hqSC_S6X5WTkUTnbU-HXmwA0o_j/view?usp=sharing',
     pdfPath: '#',
   },
   availability: 'Open to full-time roles and freelance projects',

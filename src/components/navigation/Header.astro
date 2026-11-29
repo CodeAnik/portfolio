@@ -52,7 +52,8 @@ function isActive(href: string): boolean {
       <ThemeToggle />
       <a
         href={url(profile.resume.pagePath)}
-        aria-current={current === url(profile.resume.pagePath) ? 'page' : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
         class="hidden h-10 items-center gap-2 rounded-full bg-fg px-4 text-sm font-semibold text-bg transition-all duration-200 hover:-translate-y-px hover:bg-brand-strong hover:text-white xl:inline-flex"
       >
         <Icon name="file-text" size={16} />
@@ -107,6 +108,8 @@ function isActive(href: string): boolean {
         <SocialLinks size="sm" />
         <a
           href={url(profile.resume.pagePath)}
+          target="_blank"
+          rel="noopener noreferrer"
           class="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-brand-strong px-5 text-sm font-semibold text-white"
         >
           <Icon name="file-text" size={16} />
