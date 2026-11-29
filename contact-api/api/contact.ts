@@ -4,11 +4,11 @@
  */
 import { readConfig } from '../src/config.js';
 import { handleContactRequest } from '../src/handler.js';
-import { createSmtpSender } from '../src/mailer.js';
+import { createResendSender } from '../src/resend.js';
 import { createMemoryRateLimiter } from '../src/rate-limit.js';
 
 const config = readConfig();
-const send = config ? createSmtpSender(config) : null;
+const send = config ? createResendSender(config) : null;
 const rateLimiter = createMemoryRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000 });
 
 const handle = (request: Request) => handleContactRequest(request, { config, send, rateLimiter });

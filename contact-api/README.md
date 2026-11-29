@@ -1,63 +1,72 @@
-# Contact API
+# Resend contact API
 
-Serverless endpoint behind the contact form on https://codeanik.github.io/portfolio/. It validates the message, filters spam and sends it to your inbox through **Gmail SMTP** with **Reply-To** set to the visitor.
+This is the separate serverless backend for the static GitHub Pages contact form. It validates the submission, checks the origin and honeypot, rate-limits bursts, then sends the message using Resend's HTTPS API. The Resend API key is only read in this backend and must never be added to the Astro site or a `PUBLIC_*` variable.
 
-GitHub Pages can only serve static files, so this API is deployed separately (Vercel by default). The SMTP credentials exist only in the API host's environment variables — never in the website or the browser.
+## Setup
 
-```text
-Browser (GitHub Pages) ──POST JSON──▶ /api/contact (Vercel) ──SMTP 465/TLS──▶ smtp.gmail.com
-```
+### 1. Prepare Resend
 
-## What it does
+1. Create a Resend account.
+2. Add a domain you control and complete the DNS verification steps Resend provides. Use a sender address on that verified domain.
+3. Create an API key with **Sending access** scoped to that domain. Save the key; Resend shows it only when it is created.
 
-- Accepts `POST` JSON only, from origins listed in `ALLOWED_ORIGINS` (CORS)
-- Validates name, email, subject and message on the server (`src/validation.ts`, shared with the form)
-- Strips control characters and line breaks from single-line fields (no header injection) and escapes HTML in the email body
-- Caps the request body at 16 KB and the message at 5,000 characters
-- Spam protection: honeypot field, minimum fill time, origin allowlist and per-IP rate limiting (5 messages / 15 minutes per instance)
-- Returns generic error messages; details are only logged server-side
+For a first test, Resend's `onboarding@resend.dev` sender can only send to the account's own email address. Set up a verified domain before using the form for public enquiries.
 
-## 1. Create a Google App Password
+### 2. Deploy this API to Vercel
 
-1. Turn on **2-Step Verification** for cse.anik.world@gmail.com: https://myaccount.google.com/security
-2. Open **App passwords** (https://myaccount.google.com/apppasswords) and create one named "Portfolio".
-3. Copy the 16-character password. You'll use it as `SMTP_PASS`.
-
-Revoke it at any time from the same page without changing your Google password.
-
-## 2. Deploy to Vercel
-
-1. Import the GitHub repository in Vercel and set **Root Directory** to `contact-api`.
-2. Add the environment variables (Project → Settings → Environment Variables):
+1. Import the portfolio repository as a new Vercel project.
+2. Set **Root Directory** to `contact-api` and deploy.
+3. In the Vercel project's **Settings → Environment Variables**, add:
 
    | Variable | Value |
    | --- | --- |
-   | `SMTP_HOST` | `smtp.gmail.com` |
-   | `SMTP_PORT` | `465` |
-   | `SMTP_USER` | `cse.anik.world@gmail.com` (the Gmail account that sends) |
-   | `SMTP_PASS` | the App Password |
-   | `CONTACT_TO` | `cse.anik.world@gmail.com` (default if unset) |
-   | `ALLOWED_ORIGINS` | `https://codeanik.github.io` |
+   | `RESEND_API_KEY` | The send-only Resend API key (sensitive) |
+   | `CONTACT_FROM` | For example, `Anik Khan <contact@your-verified-domain.com>` |
+   | `CONTACT_TO` | `cse.anik.world@gmail.com` (optional; this is the default) |
+   | `ALLOWED_ORIGINS` | `https://codeanik.github.io` (add `http://localhost:4321` only for local form testing) |
 
-3. Deploy. The endpoint is `https://<your-project>.vercel.app/api/contact`.
-4. In the **portfolio** GitHub repository, add the Actions variable `PUBLIC_CONTACT_ENDPOINT` with that URL, then re-run the Pages deployment.
+4. Redeploy after adding the environment variables. The function URL is `https://<your-vercel-project>.vercel.app/api/contact`.
 
-The handler in `src/handler.ts` uses standard `Request`/`Response` objects, so it can also run on any Node.js host using `server.ts`.
+The API uses Vercel's standard Web `Request`/`Response` handler exports and calls Resend at `https://api.resend.com/emails`. The sender is fixed by server configuration; the visitor's address is set as `reply_to`, so replies go to the person who filled in the form.
+
+### 3. Connect the GitHub Pages site
+
+In the **portfolio** GitHub repository, add an Actions repository variable:
+
+```text
+PUBLIC_CONTACT_ENDPOINT=https://<your-vercel-project>.vercel.app/api/contact
+```
+
+Re-run the Pages deployment workflow. `PUBLIC_CONTACT_ENDPOINT` is public by design; it contains only the API URL, never the Resend key.
 
 ## Local development
 
 ```bash
 cd contact-api
 npm install
-cp .env.example .env     # fill in real values; .env is git-ignored
-npm run dev              # http://localhost:8787/api/contact
-npm test                 # handler and validation tests
-npm run typecheck
 ```
 
-To test the form against the local API, add your dev origin to `ALLOWED_ORIGINS` and build the site with
-`PUBLIC_CONTACT_ENDPOINT=http://localhost:8787/api/contact`.
+Copy `.env.example` to `.env`, then set a Resend API key and a sender allowed by your Resend account. `.env` is ignored by Git. To allow the local portfolio form, include `http://localhost:4321` in `ALLOWED_ORIGINS`. Then run:
 
-## Rate limiting note
+```bash
+npm run dev       # http://localhost:8787/api/contact
+npm run typecheck
+npm test
+```
 
-The limiter is in memory, so each serverless instance counts separately. That stops bursts from a single client. For a strict global limit, back `RateLimiter` (`src/rate-limit.ts`) with a shared store such as Upstash Redis.
+Build the portfolio with `PUBLIC_CONTACT_ENDPOINT=http://localhost:8787/api/contact` in the portfolio build environment to submit its form to the local API. Without an endpoint, the form opens the visitor's email app.
+
+## Protections and operational notes
+
+- Exact origin allowlist and CORS response headers
+- JSON `POST` only, 16 KB request limit, server-side field validation
+- Honeypot and minimum form-fill time checks
+- Per-IP in-memory limiter (5 submissions per 15 minutes per instance)
+- Generic client errors; Resend response details and credentials are not sent to the browser
+- HTML-escaped email content and plain-text alternative
+
+The in-memory limiter is best-effort across serverless instances. Use a shared rate-limit store or Vercel firewall rule if you need a strict global quota. Monitor sends in the Resend dashboard.
+
+## Environment variables
+
+See [`.env.example`](.env.example). Only `RESEND_API_KEY` is secret. Never set it as `PUBLIC_RESEND_API_KEY` or add it to the portfolio repository's GitHub Actions variables.

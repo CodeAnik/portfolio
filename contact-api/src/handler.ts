@@ -1,5 +1,5 @@
 import type { ContactConfig } from './config.js';
-import type { SendContactEmail } from './mailer.js';
+import type { SendContactEmail } from './resend.js';
 import type { RateLimiter } from './rate-limit.js';
 import { CONTACT_LIMITS, validateContact, type ContactInput } from './validation.js';
 
@@ -96,14 +96,14 @@ export async function handleContactRequest(request: Request, deps: HandlerDeps):
   }
 
   if (!config || !send) {
-    log('Contact API is missing SMTP configuration (SMTP_USER, SMTP_PASS, CONTACT_TO).');
+    log('Contact API is missing Resend configuration (RESEND_API_KEY, CONTACT_FROM).');
     return json(500, { ok: false, error: 'The email service is not configured yet.' }, cors);
   }
 
   try {
     await send(result.data, { ip, origin });
   } catch (error) {
-    log('Failed to send contact email', error instanceof Error ? error.message : error);
+    log('Failed to send contact email', error instanceof Error ? error.message : 'Unknown Resend error');
     return json(502, { ok: false, error: 'Your message could not be delivered right now.' }, cors);
   }
 

@@ -112,7 +112,7 @@ export const skillGroups: SkillGroup[] = [
       { name: 'pnpm & Turborepo' },
       { name: 'Cloudflare Pages & Workers', icon: 'cloudflare', core: true },
       { name: 'DigitalOcean', icon: 'digitalocean' },
-      { name: 'SMTP & Nodemailer' },
+      { name: 'Resend Email API' },
     ],
   },
   {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DEFAULT_RECIPIENT, readConfig } from '../src/config.js';
 import { handleContactRequest, type HandlerDeps } from '../src/handler.js';
-import type { SendContactEmail } from '../src/mailer.js';
+import type { SendContactEmail } from '../src/resend.js';
 import { createMemoryRateLimiter } from '../src/rate-limit.js';
 import { validateContact } from '../src/validation.js';
 
@@ -21,7 +21,7 @@ const valid = {
 function setup(overrides: Partial<HandlerDeps> = {}) {
   const sent: Parameters<SendContactEmail>[0][] = [];
   const deps: HandlerDeps = {
-    config: readConfig({ SMTP_USER: 'me@gmail.com', SMTP_PASS: 'abcd efgh ijkl mnop', ALLOWED_ORIGINS: ORIGIN }),
+    config: readConfig({ RESEND_API_KEY: 're_test_key', CONTACT_FROM: 'Portfolio <contact@example.com>', ALLOWED_ORIGINS: ORIGIN }),
     send: async (message) => {
       sent.push(message);
     },
@@ -68,14 +68,18 @@ describe('readConfig', () => {
     assert.equal(readConfig({}), null);
   });
 
-  it('defaults to Gmail on port 465 with TLS, the portfolio inbox and strips app-password spaces', () => {
-    const config = readConfig({ SMTP_USER: 'me@gmail.com', SMTP_PASS: 'abcd efgh' });
-    assert.equal(config?.smtp.host, 'smtp.gmail.com');
-    assert.equal(config?.smtp.port, 465);
-    assert.equal(config?.smtp.secure, true);
-    assert.equal(config?.smtp.pass, 'abcdefgh');
+  it('reads the Resend API key and verified sender, and defaults the recipient to the portfolio inbox', () => {
+    const config = readConfig({ RESEND_API_KEY: 're_test_key', CONTACT_FROM: 'Portfolio <contact@example.com>' });
+    assert.equal(config?.resendApiKey, 're_test_key');
+    assert.equal(config?.from, 'Portfolio <contact@example.com>');
     assert.equal(config?.to, DEFAULT_RECIPIENT);
     assert.equal(DEFAULT_RECIPIENT, 'cse.anik.world@gmail.com');
+  });
+
+  it('requires a Resend API key and sender address', () => {
+    assert.equal(readConfig({ CONTACT_FROM: 'Portfolio <contact@example.com>' }), null);
+    assert.equal(readConfig({ RESEND_API_KEY: 'bad-key', CONTACT_FROM: 'Portfolio <contact@example.com>' }), null);
+    assert.equal(readConfig({ RESEND_API_KEY: 're_test_key' }), null);
   });
 });
 
@@ -139,7 +143,7 @@ describe('handleContactRequest', () => {
     assert.equal(broken.status, 400);
   });
 
-  it('returns 500 without leaking details when SMTP is not configured', async () => {
+  it('returns 500 without leaking details when Resend is not configured', async () => {
     const { deps } = setup({ config: null, send: null });
     // Without config only the default production origin is allowed.
     const local = await handleContactRequest(post(valid, { origin: 'http://localhost:4321' }), deps);
@@ -147,7 +151,7 @@ describe('handleContactRequest', () => {
     const prod = await handleContactRequest(post(valid), deps);
     assert.equal(prod.status, 500);
     const body = (await prod.json()) as { error: string };
-    assert.doesNotMatch(body.error, /SMTP_|password/i);
+    assert.doesNotMatch(body.error, /RESEND_API_KEY|password/i);
   });
 
   it('returns 502 when the mail server rejects the message', async () => {

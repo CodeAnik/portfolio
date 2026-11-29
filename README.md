@@ -4,7 +4,7 @@ Personal portfolio of **Md. Anik Khan**, a full-stack developer in Dhaka, Bangla
 
 Live: **https://codeanik.github.io/portfolio/**
 
-Built with [Astro](https://astro.build), TypeScript and Tailwind CSS. The site is fully static, ships almost no JavaScript, and is deployed to GitHub Pages. The contact form sends email through Gmail SMTP via a small serverless API in [`contact-api/`](contact-api/README.md).
+Built with [Astro](https://astro.build), TypeScript and Tailwind CSS. The site is fully static, ships almost no JavaScript, and is deployed to GitHub Pages. Its contact form sends email through the Resend API via a small serverless API in [`contact-api/`](contact-api/README.md).
 
 ## Tech stack
 
@@ -12,7 +12,7 @@ Built with [Astro](https://astro.build), TypeScript and Tailwind CSS. The site i
 - **TypeScript** (strict) and **Tailwind CSS 4**
 - **Fontsource** — self-hosted Montserrat (display) and Inter (body)
 - **@astrojs/sitemap** — sitemap generation
-- **Nodemailer** (contact API only) — Gmail SMTP
+- **Resend Email API** (contact API only) — HTTPS email delivery
 
 ## Project structure
 
@@ -70,7 +70,7 @@ npm run preview    # serve the production build
 One-time setup in the GitHub repository:
 
 1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-2. (Optional, for the contact form) **Settings → Secrets and variables → Actions → Variables → New repository variable**
+2. (For the contact form) **Settings → Secrets and variables → Actions → Variables → New repository variable**
    `PUBLIC_CONTACT_ENDPOINT` = the URL of your deployed contact API, e.g. `https://your-project.vercel.app/api/contact`.
 
 `astro.config.mjs` is configured for the project site: `site: https://codeanik.github.io`, `base: /portfolio`. Internal links use the `url()` helper in `src/lib/url.ts`, so they always include the base path.
@@ -79,7 +79,7 @@ Old URLs (`about.html`, `portfolio.html`, `contact.html`) redirect to the new pa
 
 ## Contact form
 
-The site is static, so it can't hold SMTP credentials. The form posts to a separate serverless function that sends the email through Gmail SMTP — see [`contact-api/README.md`](contact-api/README.md). If `PUBLIC_CONTACT_ENDPOINT` isn't set, the form falls back to opening the visitor's email app with the message pre-filled.
+The site is static, so it can't hold Resend credentials. The form posts to a separate Vercel function that sends email through Resend's HTTPS API — see [`contact-api/README.md`](contact-api/README.md). The API key is configured only in Vercel. If `PUBLIC_CONTACT_ENDPOINT` isn't set, the form falls back to opening the visitor's email app with the message pre-filled.
 
 Never commit `.env` files. `.env.example` documents every variable.
 
